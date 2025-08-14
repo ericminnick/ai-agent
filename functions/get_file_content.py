@@ -1,0 +1,39 @@
+import os
+from google.genai import types
+
+MAX_CHARS = 10000
+
+def get_file_content(working_directory, file_path):
+    relative_path = os.path.join(working_directory, file_path)
+
+
+    if not os.path.abspath(relative_path).startswith(os.path.abspath(working_directory)):
+        return f'Error: Cannot read "{file_path}" as it is outside the permitted working directory'
+    if not os.path.isfile(os.path.abspath(relative_path)):
+        return f'Error: File not found or is not a regular file: "{file_path}"'
+    try:    
+        with open(relative_path, "r") as f:
+            truncated = os.fstat(f.fileno()).st_size > MAX_CHARS
+                
+            file_content_string = f.read(MAX_CHARS)
+            if truncated:
+                file_content_string += (f'[...File "{file_path}" truncated at {MAX_CHARS} characters]') 
+
+        return file_content_string
+    except Exception as e:
+        return f'Error reading file "{file_path}": {e}'
+
+schema_get_file_content = types.FunctionDeclaration(
+    name="get_file_content",
+    description="Gets files content with a {MAX_CHARS} character limit in the specified directory, constrained to the working directory.",
+    parameters=types.Schema(
+        type=types.Type.OBJECT,
+        properties={
+            "file_path": types.Schema(
+                type=types.Type.STRING,
+                description="The path to open a file from, relative to the working directory. If not provided, looks for files in the working directory itself.",
+            ),
+        },
+    ),
+)
+
